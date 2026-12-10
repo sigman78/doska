@@ -38,6 +38,13 @@ const root = createRoot(document.getElementById("root")!)
 
 const isPublicLink = routes.public.matches(window.location.pathname)
 
+// A page restored from browser history must revalidate before it paints.
+window.addEventListener("pagehide", () => { document.documentElement.hidden = true })
+window.addEventListener("pageshow", event => { if (event.persisted) location.reload() })
+window.addEventListener("offline", () => {
+  document.documentElement.hidden = true
+  location.reload()
+})
 trackAppHeight()
 
 if (isLinuxDesktop()) document.documentElement.classList.add("no-blur")
@@ -52,7 +59,7 @@ if (isPublicLink) {
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
-            <PublicRouter />
+            <AuthGate><PublicRouter /></AuthGate>
           </ThemeProvider>
         </QueryClientProvider>
       </ErrorBoundary>

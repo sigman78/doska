@@ -52,7 +52,7 @@ export const SIGNED_OUT: Session = {
 }
 
 export async function fetchSession(): Promise<Session> {
-  if (!isSyncConfigured() || !hasSignedIn()) return SIGNED_OUT
+  if (!isSyncConfigured()) return SIGNED_OUT
 
   const { data, error } = await authClient().getSession()
   if (error) {
