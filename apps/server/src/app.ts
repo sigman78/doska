@@ -1,3 +1,4 @@
+import { registerWebEntry } from "./routes/web-entry"
 import Fastify from "fastify"
 import type { FastifyInstance } from "fastify"
 import { requireMCPSession, requireSession } from "./auth/guard"
@@ -38,17 +39,15 @@ export function buildApp(opts: BuildOptions = {}): FastifyInstance {
   }
 
   // Public: login, OAuth discovery, version, shared boards.
+  registerWebEntry(app)
   registerAuthRoutes(app)
   registerDesktopLoginRoutes(app)
   registerVersionRoutes(app)
-  // Must stay out here. Inside either scope below it inherits that scope's
-  // session check, and the one feature whose visitors have no session breaks.
-  registerPublicRoutes(app, opts.storage)
-
   // Everything private, behind one session check.
   app.register(async (scope) => {
     scope.addHook("onRequest", requireSession)
 
+    registerPublicRoutes(scope, opts.storage)
     registerRpcRoutes(scope)
     registerFileRoutes(scope, opts.storage)
   })

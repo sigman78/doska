@@ -39,7 +39,8 @@ export async function bootstrapClient(syncIntervalMs?: number): Promise<void> {
 
   // Whose data is on this device, settled before the first reconcile can run
   const session = await fetchSession().catch(() => null)
-  if (session) queryClient.setQueryData(keys.session, session)
+  if (!session?.authed) throw new Error("A live Pocket ID session is required. Reload to sign in.")
+  queryClient.setQueryData(keys.session, session)
   await reconcileIdentity(session?.userId ?? null)
 
   // Below `seedClock` and not above it: this reconciles once before it returns,
