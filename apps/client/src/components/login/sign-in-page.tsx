@@ -1,10 +1,15 @@
-import { Button, Input } from "@doska/ui-kit"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo } from "react"
 import { useSearch } from "wouter"
-import { authClient, apiUrl, markSignedIn } from "@doska/core"
-import { useAuth } from "@/lib/hooks"
+import { apiUrl, useSession } from "@doska/core"
 import { DesktopHandoff } from "./desktop-handoff"
-import { SsoButtons } from "./sso-buttons"
+import { currentPage } from "@/lib/current-page"
+import { ProviderSignIn } from "./provider-sign-in"
+
+interface IProps {
+  /** Start the provider sign-in without a click. Off once this page load
+   * has had a session: an expiry mid-work waits for the member. */
+  auto?: boolean
+}
 
 /**
  * The standalone sign-in page, and the server's `mcp({ loginPage: "/sign-in" })`.
@@ -16,19 +21,20 @@ import { SsoButtons } from "./sso-buttons"
  *
  * The desktop app sends its person here too, with `?desktop=<id>`: once there
  * is a session, by any means, it is handed over and the tab is done.
+ *
+ * The auth gate also renders it in place of any page a signed-out visitor
+ * opens; signing in then returns to that page.
  */
-export function SignInPage() {
+export function SignInPage({ auto = true }: IProps) {
   const search = useSearch()
-  const { authed } = useAuth()
-  const [login, setLogin] = useState("")
-  const [password, setPassword] = useState("")
-  const [pending, setPending] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const session = useSession()
+  const authed = session.data?.authed ?? null
 
+  const onSignInRoute = window.location.pathname === "/sign-in"
   const params = new URLSearchParams(search)
-  const pendingOAuth = params.has("client_id")
-  const desktopId = params.get("desktop")
-  const ssoError = params.get("error")
+  const pendingOAuth = onSignInRoute && params.has("client_id")
+  const desktopId = onSignInRoute ? params.get("desktop") : null
+  const ssoError = onSignInRoute ? params.get("error") : null
 
   const done = useMemo(
     () =>
@@ -36,52 +42,25 @@ export function SignInPage() {
         ? `/sign-in?desktop=${desktopId}`
         : pendingOAuth
           ? `${apiUrl("/api/auth/mcp/authorize")}?${search}`
-          : "/",
-    [desktopId, pendingOAuth, search]
+          : onSignInRoute
+            ? "/"
+            : currentPage(),
+    [desktopId, pendingOAuth, onSignInRoute, search]
   )
 
+  // Already signed in: carry on to wherever signing in would have led.
+  const leave = authed === true && !desktopId && onSignInRoute
+  useEffect(() => {
+    if (leave) window.location.replace(done)
+  }, [leave, done])
+
   if (desktopId && authed) return <DesktopHandoff id={desktopId} />
-  if (desktopId && authed === null) return null
-
-  async function submit(e: React.SubmitEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setPending(true)
-    setFailed(false)
-    markSignedIn()
-
-    // The plugin answers this very POST with a 302 into the pending OAuth flow
-    // (it hooks any response that sets a session cookie), so the response is not
-    // a reliable signal here: `manual` stops `fetch` from chasing that redirect
-    // cross-origin, and the session check below is what says whether we're in.
-    try {
-      await authClient().signIn.username(
-        { username: login, password },
-        { redirect: "manual" }
-      )
-    } catch {
-      // fall through to the session check
-    }
-
-    let session = null
-    try {
-      const { data } = await authClient().getSession()
-      session = data
-    } catch {
-      // session failed, treat like no session
-    }
-
-    if (!session) {
-      setPending(false)
-      setFailed(true)
-      return
-    }
-
-    window.location.assign(done)
-  }
+  // Unknown yet: wait. Unreachable: offer the button, but start nothing.
+  if (leave || (authed === null && !session.isError)) return null
 
   return (
     <div className="flex min-h-dvh items-center justify-center p-6">
-      <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4">
+      <div className="flex w-full max-w-sm flex-col gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-lg font-medium">Sign in</h1>
           <p className="text-sm text-muted-foreground">
@@ -99,34 +78,11 @@ export function SignInPage() {
           </p>
         )}
 
-        <SsoButtons callbackURL={done} />
-
-        <div className="flex flex-col gap-2">
-          <Input
-            autoFocus
-            name="login"
-            autoComplete="username"
-            placeholder="Login"
-            value={login}
-            onChange={(e) => setLogin(e.target.value)}
-          />
-          <Input
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          {failed && (
-            <p className="text-xs text-destructive">Invalid credentials.</p>
-          )}
-        </div>
-
-        <Button type="submit" disabled={pending || !login || !password}>
-          {pending ? "Signing in..." : "Sign in"}
-        </Button>
-      </form>
+        <ProviderSignIn
+          callbackURL={done}
+          auto={auto && authed === false && !ssoError}
+        />
+      </div>
     </div>
   )
 }

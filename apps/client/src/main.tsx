@@ -52,7 +52,9 @@ if (isPublicLink) {
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
-            <PublicRouter />
+            <AuthGate>
+              <PublicRouter />
+            </AuthGate>
           </ThemeProvider>
         </QueryClientProvider>
       </ErrorBoundary>
