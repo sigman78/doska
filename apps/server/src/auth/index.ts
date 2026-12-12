@@ -31,6 +31,10 @@ const oidc = oidcProvider()
 
 export const auth = betterAuth({
   secret,
+  disabledPaths: ["/sign-in/username", "/sign-in/email", "/is-username-available"],
+  // A refused or failed provider sign-in lands on the sign-in page, which
+  // shows the error; the default error page is behind the session guard.
+  onAPIError: { errorURL: "/sign-in" },
   baseURL: env.baseUrl,
   // Local accounts carry a synthetic email (see seed.ts), so connecting a
   // provider identity to one must not insist the two emails match.
@@ -44,7 +48,7 @@ export const auth = betterAuth({
   database: drizzleAdapter(getDB(), { provider: "pg", schema }),
   emailAndPassword: { enabled: true, minPasswordLength: 1 },
   session: {
-    cookieCache: { enabled: true, maxAge: 60 },
+    cookieCache: { enabled: false },
   },
   rateLimit: {
     enabled: env.authRateLimit,

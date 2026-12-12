@@ -1,4 +1,5 @@
 import { hasSignedIn, useAuthRequired, useSession } from "@doska/core"
+import { useState } from "react"
 import { isDesktop } from "@/lib/platform"
 import { SignInPage } from "./sign-in-page"
 
@@ -7,6 +8,10 @@ import { SignInPage } from "./sign-in-page"
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const authRequired = useAuthRequired()
   const session = useSession()
+  // Whether this page load has had a session. After that, an expired session
+  // shows the sign-in page without leaving it: unsaved work stays on screen.
+  const [hadSession, setHadSession] = useState(false)
+  if (session.data?.authed && !hadSession) setHadSession(true)
 
   if (isDesktop()) return children
 
@@ -15,7 +20,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (loading && !hasSignedIn()) return null
 
   if (authRequired.data === true && session.data?.authed === false) {
-    return <SignInPage />
+    return <SignInPage auto={!hadSession} />
   }
 
   return children

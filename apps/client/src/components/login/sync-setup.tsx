@@ -1,7 +1,8 @@
 import { UNCLAIMED_BOARDS_WARNING, useUnclaimedLocalBoards } from "@doska/core"
 import { isDesktop } from "@/lib/platform"
 import { BrowserLogin } from "./browser-login"
-import { PasswordLogin } from "./password-login"
+import { currentPage } from "@/lib/current-page"
+import { ProviderSignIn } from "./provider-sign-in"
 
 interface IProps {
   onDone: () => void
@@ -20,7 +21,7 @@ export function SyncSetup({ onDone, onCancel }: IProps) {
       {isDesktop() ? (
         <BrowserLogin onDone={onDone} onCancel={onCancel} />
       ) : (
-        <PasswordLogin onDone={onDone} onCancel={onCancel} />
+        <ProviderSignIn callbackURL={currentPage()} />
       )}
     </div>
   )
